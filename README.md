@@ -60,8 +60,51 @@ Tu PC (Docker)                                   AWS (EC2)
 - **Panel "Observatorio Sísmico"**: cuatro indicadores (total, magnitud media, magnitud máxima, profundidad media), terremotos por día, histograma de magnitudes, top 10 países y tabla de mayores terremotos.
 - **Modelo "Eventos con país"** (la "vista personalizada"): `evento` unido a `pais` con columnas claras. Sobre él se hacen preguntas con clics, sin SQL (por ejemplo, terremotos por continente).
 - Las consultas están en [`sql/`](sql/) como referencia. El contenido real vive en la base interna de Metabase.
+- Memoria completa del proyecto (fases, seguridad, incidencias y conclusiones): [`docs/memoria_proyecto.md`](docs/memoria_proyecto.md).
 
 Un modelo es una vista **de Metabase**, no de PostgreSQL: no crea nada en la base, así que funciona con un usuario de solo lectura, pero otras herramientas (el cuaderno) no la ven.
+
+## Agente de IA con MCP (Claude Code)
+
+Metabase incluye un **servidor MCP** propio (`/api/metabase-mcp`). Conectado a Claude Code, un agente puede explorar las tablas, probar consultas SQL y **crear preguntas** en Metabase a partir de una orden en lenguaje natural.
+
+```
+Claude Code ──MCP/HTTP + OAuth──► Metabase (localhost:3000) ──túnel SSH──► PostgreSQL (dashboard_ro)
+```
+
+### Cómo se conecta
+
+1. `MB_SITE_URL: "http://localhost:3000"` en `compose.yaml` (el servidor MCP lo necesita para aceptar clientes locales) y reiniciar con `docker compose up -d`.
+2. En la administración de Metabase (Ajustes), comprobar que el servidor MCP está activado: muestra la dirección `http://localhost:3000/api/metabase-mcp`.
+3. Registrar el servidor en Claude Code, desde la carpeta del proyecto:
+
+   ```powershell
+   claude mcp add --transport http metabase http://localhost:3000/api/metabase-mcp
+   ```
+
+   Queda en la configuración local de Claude (`~/.claude.json`), fuera del repositorio. **No hay clave de API**: la autenticación es OAuth y se hace una vez con `/mcp` → Authenticate dentro de Claude Code.
+4. Al autenticar, iniciar sesión como el usuario restringido `agente` (en una ventana privada del navegador si hay sesión de administrador abierta). El agente actúa con los permisos de ese usuario.
+
+### Usuario restringido
+
+Para limitar lo que puede hacer el agente se creó un grupo y un usuario aparte:
+
+| Elemento | Configuración |
+|---|---|
+| Grupo `Agente` | Datos: constructor de consultas y SQL nativo en la base de AWS (que ya es solo lectura con `dashboard_ro`) |
+| Colección `Agente` | Administrar solo para el grupo `Agente` (es donde el agente crea sus preguntas) |
+| Colección `Nuestros análisis` y `Examples` | Sin acceso para `Agente` y para "Todos los usuarios" |
+| Grupo "Todos los usuarios" | Sin acceso a las bases de datos (los permisos de los grupos se suman, así que este grupo no debe dar más que `Agente`) |
+
+Resultado: el agente solo ve y escribe en la colección `Agente`; no ve ni toca el panel principal.
+
+### Ejemplo de uso
+
+Orden dada a Claude Code:
+
+> Crea una pregunta "Terremotos por mes" en la colección Agente con SQL nativo sobre `historico.evento`, agrupando por mes, como gráfico de líneas.
+
+El agente exploró la estructura, probó la consulta, detectó que la columna de magnitud se llama `mag` (no `magnitude`), la corrigió y guardó la pregunta en la colección `Agente`. Cada paso (explorar, ejecutar SQL, crear) pide confirmación en Claude Code. La consulta resultante está en [`sql/agente_terremotos_por_mes.sql`](sql/agente_terremotos_por_mes.sql).
 
 ## Parar y conservar los datos
 
@@ -85,7 +128,4 @@ Este repositorio no contiene datos, claves ni contraseñas: el `.env` real y la 
 - No se toca el proyecto original ni la seguridad de AWS (puerto 22 solo a tu IP, servicios en `127.0.0.1`).
 - `dashboard_ro` es solo lectura; no se le da escritura.
 - Metabase publicado solo en `127.0.0.1`. No se usa ngrok ni se publica nada en una URL pública.
-
-## Pendiente
-
-- MCP con un agente de IA para crear preguntas y paneles (opcional).
+- El agente MCP usa un usuario restringido, sin acceso al panel principal, y sin clave de API en ningún archivo.

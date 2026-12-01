@@ -33,6 +33,9 @@ services:
       MB_ENCRYPTION_SECRET_KEY: ${MB_ENCRYPTION_SECRET_KEY:?define MB_ENCRYPTION_SECRET_KEY en .env}
       # Limita la memoria de la JVM para no ahogar tu PC
       JAVA_OPTS: "-Xmx1g"
+      # URL con la que Metabase se identifica. El servidor MCP integrado la
+      # necesita para que un cliente local (Claude Code) pueda conectarse.
+      MB_SITE_URL: "http://localhost:3000"
     ports:
       # Solo accesible desde tu propio ordenador
       - "127.0.0.1:3000:3000"
