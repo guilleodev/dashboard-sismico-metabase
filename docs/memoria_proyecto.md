@@ -4,7 +4,7 @@
 
 Segunda versión del dashboard del [Dashboard Sísmico](https://github.com/guilleodev/dashboard-sismico): en vez de código Python y Jupyter, un cuadro de mandos construido con **Metabase** desde el navegador, sobre la misma base PostgreSQL de AWS (18.302 terremotos del histórico USGS 2025). Metabase corre en un contenedor Docker en el equipo local y llega a la base por un túnel SSH, con un usuario de solo lectura. Es un complemento: no modifica ni sustituye al proyecto original.
 
-**Resultado:** un panel de 8 visualizaciones, un modelo (vista personalizada) con los eventos unidos a su país y un agente de IA (Claude Code, por MCP) que crea preguntas en Metabase con permisos acotados.
+**Resultado:** un panel de 8 visualizaciones, un modelo (una vista de Metabase) con los eventos unidos a su país y un agente de IA (Claude Code, por MCP) que crea preguntas en Metabase con permisos acotados.
 
 | Fase | Contenido | Estado |
 |---|---|---|
